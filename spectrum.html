@@ -4316,7 +4316,7 @@ function prepData(dt){
     if(kGate) v=(v-gt)*kGate;
     if(sh>0) v=0.5+(v-0.5)*contrast;
     v=v<0?0:(v>1?1:v);
-    if(ui.mode!=='dots'){ var _f=bandFreq(i), _g=1; if(_f<160){ _g=0.50+0.50*Math.max(0,Math.min(1,(_f-20)/140)); } else if(_f>1200){ _g=1+1.6*Math.max(0,Math.min(1,Math.log(_f/1200)/Math.log(9))); } v*=_g; if(v>0.96){ v=0.96+(v-0.96)*0.30; } if(v>1) v=1; }
+    if(ui.mode!=='dots'){ var _f=bandFreq(i), _g=1, _t=0; if(_f<160){ _g=0.50+0.50*Math.max(0,Math.min(1,(_f-20)/140)); } else if(_f>600){ _t=Math.max(0,Math.min(1,Math.log(_f/600)/Math.log(16))); _g=1+2.2*_t; v=Math.pow(v,1-0.45*_t); } v*=_g; if(v>0.96){ v=0.96+(v-0.96)*0.30; } if(v>1) v=1; }
     if(a<1) _smD[i]+=(v-_smD[i])*a; else _smD[i]=v;
     RD[i]=_smD[i];
   }
