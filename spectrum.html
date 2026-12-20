@@ -5725,6 +5725,7 @@ let analyserLo=null, freqDataLo=null;   // 低频旁路（1024 点），只给�
 // ★ VU 表专用分析器（2026-11-25 照抄 foobar2000 foo_vis_vumeter）：
 //   VU 用 42ms 窗口算 RMS（fftSize=2048 → 2048/48000=42.7ms），与 foobar 默认 sample_window=42ms 一致
 let analyserVU=null, vuData=null, analyserVUL=null, analyserVUR=null, vuDataL=null, vuDataR=null, vuSplit=null, vuStereo=0;
+let vuFloorL=-88, vuFloorR=-88, vuTrimL=0, vuTrimR=0;
 let analyserWA=null, waWaveData=null;   // Winamp 频谱专用：1024 点波形（取前 576）
 let localReady=false;
 
@@ -6174,18 +6175,41 @@ function localTick(dt){
   if(analyserVUL && analyserVUR){
     analyserVUL.getFloatTimeDomainData(vuDataL);
     analyserVUR.getFloatTimeDomainData(vuDataR);
-    let sl=0, sr=0; const nn=vuDataL.length;
-    for(let i=0;i<nn;i++){ sl+=vuDataL[i]*vuDataL[i]; sr+=vuDataR[i]*vuDataR[i]; }
-    dbL=20*Math.log10(Math.max(Math.sqrt(sl/Math.max(1,nn)),1e-9));
-    dbR=20*Math.log10(Math.max(Math.sqrt(sr/Math.max(1,nn)),1e-9));
+    const nn=vuDataL.length;
+    let ml=0, mr=0;
+    for(let i=0;i<nn;i++){ ml+=vuDataL[i]; mr+=vuDataR[i]; }
+    ml/=nn; mr/=nn;
+    let sl=0, sr=0;
+    for(let i=0;i<nn;i++){ const a=vuDataL[i]-ml, b=vuDataR[i]-mr; sl+=a*a; sr+=b*b; }
+    dbL=20*Math.log10(Math.max(Math.sqrt(sl/nn),1e-9));
+    dbR=20*Math.log10(Math.max(Math.sqrt(sr/nn),1e-9));
   }else{
     analyserVU.getFloatTimeDomainData(vuData);
-    let vs=0; for(let i=0;i<vuData.length;i++) vs+=vuData[i]*vuData[i];
-    const rms=Math.sqrt(vs/Math.max(1,vuData.length));
-    const dbFS=20*Math.log10(Math.max(rms,1e-9));
+    const nn=vuData.length;
+    let m0=0; for(let i=0;i<nn;i++) m0+=vuData[i]; m0/=nn;
+    let vs=0; for(let i=0;i<nn;i++){ const a=vuData[i]-m0; vs+=a*a; }
+    const dbFS=20*Math.log10(Math.max(Math.sqrt(vs/Math.max(1,nn)),1e-9));
     dbL=dbFS; dbR=dbFS;
   }
-  st.rmsL=(dbL> -55)?dbL:-80; st.rmsR=(dbR> -55)?dbR:-80;
+  // ★ 自适应噪声地板：快落慢升，且只在"接近地板"时才往上爬（响乐段不会把地板顶高）
+  const _fd=(f,d)=>(d<f)?(f+(d-f)*0.30):((d<f+12)?(f+(d-f)*0.002):f);
+  vuFloorL=_fd(vuFloorL,dbL); vuFloorR=_fd(vuFloorR,dbR);
+  if(vuFloorL<-88) vuFloorL=-88; if(vuFloorL>-45) vuFloorL=-45;
+  if(vuFloorR<-88) vuFloorR=-88; if(vuFloorR>-45) vuFloorR=-45;
+  const gateL=Math.max(-55,vuFloorL+8), gateR=Math.max(-55,vuFloorR+8);
+  // ★ 左右慢速对齐：只修"长期偏响"的通道（时间常数约 20s、限幅 -10~+4dB），不跟音乐声像跑
+  if(dbL>gateL+6 && dbR>gateR+6){
+    const e=(dbL+vuTrimL)-(dbR+vuTrimR);
+    const kk=1-Math.exp(-dt/20);
+    vuTrimL-=e*0.5*kk; vuTrimR+=e*0.5*kk;
+    if(vuTrimL<-10) vuTrimL=-10; if(vuTrimL>4) vuTrimL=4;
+    if(vuTrimR<-10) vuTrimR=-10; if(vuTrimR>4) vuTrimR=4;
+  }
+  let vL=(dbL>gateL)?(dbL+vuTrimL):-80;
+  let vR=(dbR>gateR)?(dbR+vuTrimR):-80;
+  // ★ 左路软限幅：不允许长期高出右路 9dB 以上，避免某一路上头窜满刻度
+  if(vL>vR+9) vL=vR+9;
+  st.rmsL=vL; st.rmsR=vR;
   let vs=0; for(let i=0;i<vuData.length;i++) vs+=vuData[i]*vuData[i];
   const rms=Math.sqrt(vs/Math.max(1,vuData.length));
   const dbFS=20*Math.log10(Math.max(rms,1e-9));
