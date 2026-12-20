@@ -6211,7 +6211,7 @@ function waGetWave(){ return waWaveData; }
     }catch(e){}
   };
 
-  /* B02（vuaccu）→ 极光星芒：锥形光瓣 + 脉冲光核，叠加发光 */
+  /* B02（vuaccu）→ 彩虹星芒：按角度取色的锥形光瓣 + 白光核 */
   window.drawB02Sunburst = function(dt){
     try{
       var S = window.__b02 || (window.__b02 = { buf: new Float32Array(128), halo: 0 });
@@ -6236,10 +6236,8 @@ function waGetWave(){ return waWaveData; }
       if(typeof st !== 'undefined' && st && isFinite(st.rmsL)) lvl = Math.max(0, Math.min(1, (st.rmsL + 54) / 54));
       S.halo += (lvl - S.halo) * Math.min(1, d * 5);
 
-      /* 底色：中心暖光晕，越往外越黑 */
       var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.72);
-      bg.addColorStop(0, 'rgba(255,150,50,' + (0.10 + 0.16 * S.halo).toFixed(3) + ')');
-      bg.addColorStop(0.35, 'rgba(120,45,10,0.05)');
+      bg.addColorStop(0, 'rgba(255,255,255,' + (0.05 + 0.08 * S.halo).toFixed(3) + ')');
       bg.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
@@ -6247,39 +6245,41 @@ function waGetWave(){ return waWaveData; }
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
 
-      /* 光瓣：内宽外尖的锥形，靠径向渐变自然消隐，叠起来就是发光的感觉 */
-      var gr = ctx.createRadialGradient(cx, cy, R0 * 0.8, cx, cy, R0 + maxLen);
-      gr.addColorStop(0, 'rgba(255,120,40,0.95)');
-      gr.addColorStop(0.25, 'rgba(255,165,60,0.70)');
-      gr.addColorStop(0.62, 'rgba(255,205,80,0.30)');
-      gr.addColorStop(1, 'rgba(255,235,130,0)');
-      ctx.fillStyle = gr;
+      /* 光瓣按角度取彩虹色；分三段用透明度做"越往外越淡"，比每根建渐变省 */
       for(var q = 0; q < NB; q++){
         var ang = q / NB * Math.PI * 2;
+        var hue = Math.round(q / NB * 360);
         var fq = Math.abs(Math.sin(ang));
         var val = at(Math.min(0.97, fq * fq * 0.9 + 0.03));
         var len = R0 + (mn * 0.05 + val * maxLen);
         var hw1 = Math.PI / NB * 0.46, hw2 = Math.PI / NB * 0.24;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang - hw1) * R0, cy + Math.sin(ang - hw1) * R0);
-        ctx.lineTo(cx + Math.cos(ang - hw2) * len, cy + Math.sin(ang - hw2) * len);
-        ctx.lineTo(cx + Math.cos(ang + hw2) * len, cy + Math.sin(ang + hw2) * len);
-        ctx.lineTo(cx + Math.cos(ang + hw1) * R0, cy + Math.sin(ang + hw1) * R0);
-        ctx.closePath();
-        ctx.fill();
+        var segs = [[0, 0.38, 0.80], [0.38, 0.72, 0.40], [0.72, 1, 0.14]];
+        for(var si = 0; si < 3; si++){
+          var t0 = R0 + (len - R0) * segs[si][0];
+          var t1 = R0 + (len - R0) * segs[si][1];
+          var k = segs[si][2];
+          var hwA = hw1 + (hw2 - hw1) * segs[si][0];
+          var hwB = hw1 + (hw2 - hw1) * segs[si][1];
+          ctx.fillStyle = 'hsla(' + hue + ',95%,' + (58 + si * 6) + '%,' + k + ')';
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang - hwA) * t0, cy + Math.sin(ang - hwA) * t0);
+          ctx.lineTo(cx + Math.cos(ang - hwB) * t1, cy + Math.sin(ang - hwB) * t1);
+          ctx.lineTo(cx + Math.cos(ang + hwB) * t1, cy + Math.sin(ang + hwB) * t1);
+          ctx.lineTo(cx + Math.cos(ang + hwA) * t0, cy + Math.sin(ang + hwA) * t0);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
 
-      /* 光核 */
       var coreR = R0 * (0.95 + 0.30 * S.halo);
       var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
-      cg.addColorStop(0, 'rgba(255,246,220,0.95)');
-      cg.addColorStop(0.45, 'rgba(255,190,90,0.55)');
-      cg.addColorStop(1, 'rgba(255,120,40,0)');
+      cg.addColorStop(0, 'rgba(255,255,255,0.92)');
+      cg.addColorStop(0.5, 'rgba(220,235,255,0.45)');
+      cg.addColorStop(1, 'rgba(150,180,255,0)');
       ctx.fillStyle = cg;
       ctx.beginPath(); ctx.arc(cx, cy, coreR, 0, Math.PI * 2); ctx.fill();
 
-      /* 一圈细光环，跟电平一起呼吸 */
-      ctx.strokeStyle = 'rgba(255,210,120,' + (0.16 + 0.30 * S.halo).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(230,240,255,' + (0.10 + 0.22 * S.halo).toFixed(3) + ')';
       ctx.lineWidth = Math.max(1, mn * 0.002);
       ctx.beginPath();
       ctx.arc(cx, cy, R0 * (1.55 + 0.22 * S.halo), 0, Math.PI * 2);
@@ -6289,66 +6289,119 @@ function waGetWave(){ return waWaveData; }
     }catch(e){}
   };
 
-  /* B03（vutbpro）→ 极光丝带：全屏镜像波形光带，横向彩虹渐变 + 叠加发光 */
+  /* B03（vutbpro）→ 全屏 VU 指针表：弧形刻度带 + 发光指针 + 峰值记忆 */
   window.drawB03Meter = function(dt){
     try{
-      var S = window.__b03 || (window.__b03 = { buf: new Float32Array(128) });
-      var src = (typeof st !== 'undefined' && st && st.disp) ? st.disp : null;
-      var buf = S.buf, N = buf.length;
-      var d = (dt > 0 && dt < 0.2) ? dt : 0.016;
-      var up = Math.min(1, d * 20), dn = Math.min(1, d * 5);
-      for(var i = 0; i < N; i++){
-        var v = src ? src[i] * 2.2 : 0;
-        if(!(v > 0)) v = 0; if(v > 1) v = 1;
-        buf[i] = v > buf[i] ? buf[i] + (v - buf[i]) * up : buf[i] + (v - buf[i]) * dn;
-      }
-      var cx = W / 2, cy = H / 2, mn = Math.min(W, H);
-      var amp = H * 0.34;
-      var gx = ctx.createLinearGradient(0, 0, W, 0);
-      gx.addColorStop(0, '#ff3ea5');
-      gx.addColorStop(0.35, '#8a5cff');
-      gx.addColorStop(0.68, '#35d7ff');
-      gx.addColorStop(1, '#3fe069');
+      var S = window.__b03 || (window.__b03 = { v: -54, pk: -54, pkT: 0 });
+      var mn = Math.min(W, H), d = (dt > 0 && dt < 0.2) ? dt : 0.016;
+      var db = (typeof st !== 'undefined' && st && isFinite(st.rmsL)) ? st.rmsL : -54;
+      if(db < -54) db = -54; if(db > 3) db = 3;
 
-      function trace(mirror){
-        var M = 96;
+      var up = Math.min(1, d * 22), dn = Math.min(1, d * 4.2);
+      S.v = db > S.v ? S.v + (db - S.v) * up : S.v + (db - S.v) * dn;
+      var now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if(S.v >= S.pk){ S.pk = S.v; S.pkT = now; }
+      else if(now - S.pkT > 1200){ S.pk += (S.v - S.pk) * Math.min(1, d * 0.9); }
+
+      /* 表盘：圆心在屏幕下方外侧，弧线横贯全屏 */
+      var cx = W / 2, cy = H * 1.55;
+      var R = Math.min(W * 0.46, H * 1.05);
+      var A0 = Math.PI * 1.18, A1 = -Math.PI * 0.18;
+      var DBMIN = -54, DBMAX = 3;
+      function ang(t){ return A0 + (A1 - A0) * t; }
+      function tOf(v){ var t = (v - DBMIN) / (DBMAX - DBMIN); return t < 0 ? 0 : (t > 1 ? 1 : t); }
+
+      var pg = ctx.createRadialGradient(cx, cy - R * 0.55, R * 0.1, cx, cy - R * 0.55, R * 1.25);
+      pg.addColorStop(0, 'rgba(24,31,40,0.96)');
+      pg.addColorStop(1, 'rgba(6,9,13,0)');
+      ctx.fillStyle = pg;
+      ctx.fillRect(0, 0, W, H);
+
+      /* 刻度带：绿 → 黄 → 红，逐格画在弧上 */
+      var nSeg = 108;
+      ctx.lineCap = 'butt';
+      for(var i = 0; i < nSeg; i++){
+        var t0 = i / nSeg, t1 = (i + 0.72) / nSeg;
+        var hu = 140 - 140 * Math.pow(t0, 1.5);
+        ctx.strokeStyle = 'hsla(' + hu.toFixed(0) + ',85%,52%,0.92)';
+        ctx.lineWidth = Math.max(3, mn * 0.016);
         ctx.beginPath();
-        for(var k = 0; k <= M; k++){
-          var f = k / M;
-          var x = f * W;
-          var v = buf[Math.min(N - 1, Math.round(f * (N - 1)))] || 0;
-          var y = cy + (mirror ? 1 : -1) * v * amp;
-          if(k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        ctx.arc(cx, cy, R, ang(t0), ang(t1));
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = Math.max(1, mn * 0.003);
+      ctx.beginPath(); ctx.arc(cx, cy, R + mn * 0.012, ang(0), ang(1)); ctx.stroke();
+
+      /* 刻度线与数字 */
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var Rlab = R - mn * 0.075;
+      for(var v2 = -54; v2 <= 3; v2 += 3){
+        var tt = tOf(v2), a = ang(tt);
+        var major = (v2 % 12 === 0) || v2 === 3;
+        var r1 = R + mn * 0.012, r2 = R + (major ? mn * 0.062 : mn * 0.036);
+        ctx.strokeStyle = major ? 'rgba(235,245,255,0.85)' : 'rgba(180,200,220,0.45)';
+        ctx.lineWidth = major ? Math.max(1.6, mn * 0.0045) : Math.max(1, mn * 0.0022);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        ctx.stroke();
+        if(major){
+          ctx.fillStyle = 'rgba(225,238,250,0.80)';
+          ctx.font = '600 ' + Math.round(mn * 0.042) + 'px system-ui,-apple-system,sans-serif';
+          ctx.fillText(String(v2), cx + Math.cos(a) * Rlab, cy + Math.sin(a) * Rlab);
         }
       }
 
+      /* 峰值记忆小块 */
+      var ap = ang(tOf(S.pk));
+      ctx.strokeStyle = 'rgba(255,214,120,0.95)';
+      ctx.lineWidth = Math.max(3, mn * 0.010);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R - mn * 0.028, ap - 0.012, ap + 0.012);
+      ctx.stroke();
+
+      /* 指针 */
+      var an = ang(tOf(S.v));
+      var nR = R + mn * 0.055, tail = mn * 0.075;
       ctx.save();
-      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(255,80,60,0.85)';
+      ctx.shadowBlur = mn * 0.035;
+      ctx.strokeStyle = '#ff4a2a';
+      ctx.lineWidth = Math.max(2, mn * 0.007);
       ctx.lineCap = 'round';
-      ctx.globalCompositeOperation = 'lighter';
-
-      /* 三层：大范围柔光 → 中层光带 → 白色高光 */
-      var layers = [
-        [mn * 0.055, gx, 0.10],
-        [mn * 0.022, gx, 0.32],
-        [Math.max(1.4, mn * 0.0045), '#ffffff', 0.55]
-      ];
-      for(var L = 0; L < layers.length; L++){
-        ctx.lineWidth = layers[L][0];
-        ctx.strokeStyle = layers[L][1];
-        ctx.globalAlpha = layers[L][2];
-        trace(false); ctx.stroke();
-        trace(true); ctx.stroke();
-      }
-
-      /* 中线：极淡的基准线 */
-      ctx.globalAlpha = 0.10;
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = '#cfe6ff';
-      ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
-
-      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(an) * tail, cy - Math.sin(an) * tail);
+      ctx.lineTo(cx + Math.cos(an) * nR, cy + Math.sin(an) * nR);
+      ctx.stroke();
       ctx.restore();
+
+      /* 轴帽 */
+      var capR = mn * 0.030;
+      var cg2 = ctx.createRadialGradient(cx, cy - capR * 0.4, 0, cx, cy, capR);
+      cg2.addColorStop(0, '#8fa3b6');
+      cg2.addColorStop(0.55, '#3a4756');
+      cg2.addColorStop(1, '#141a22');
+      ctx.fillStyle = cg2;
+      ctx.beginPath(); ctx.arc(cx, cy, capR, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      /* 左下角 VU 字，右下角读数 */
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = 'rgba(170,190,210,0.55)';
+      ctx.font = '700 ' + Math.round(mn * 0.036) + 'px system-ui,-apple-system,sans-serif';
+      ctx.fillText('VU', mn * 0.055, H - mn * 0.055);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(200,220,235,0.72)';
+      ctx.font = '600 ' + Math.round(mn * 0.040) + 'px system-ui,-apple-system,sans-serif';
+      ctx.fillText(S.v.toFixed(1) + ' dB', W - mn * 0.055, H - mn * 0.055);
+
+      ctx.textAlign = 'start';
     }catch(e){}
   };
 
