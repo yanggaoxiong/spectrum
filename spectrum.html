@@ -6015,7 +6015,7 @@ function lSmoothToDisp(v, dt){
     l_smooth[i] = v[i]>l_smooth[i] ? l_smooth[i]+(v[i]-l_smooth[i])*aRise
                                    : l_smooth[i]+(v[i]-l_smooth[i])*aFall;
     st.dpeaks[i]=Math.max(l_smooth[i], st.dpeaks[i]-dt*1.68);
-    st.disp[i]=l_smooth[i]+((window.__idleAt && ui.mode!=='dots')?window.__idleAt(i):0);
+    st.disp[i]=window.__shp(i, l_smooth[i]+((window.__idleAt && ui.mode!=='dots')?window.__idleAt(i):0));
     if(ui.mode==='dots' && st.disp[i]<0.014) st.disp[i]=0;
     sum+=l_smooth[i];
   }
@@ -6166,7 +6166,7 @@ function localTick(dt){
   // ---- disp ----
   // 服务端 shape=0 → MIXV=0、gk 窄卷积≈恒等，故 disp≈smooth（山峰 mountain 仅 MIXV>0 才叠）。
   // 峰值帽由渲染端 prepData 的 RP 自算，这里 disp 只放平滑后的频谱值。
-  for(let i=0;i<BANDS;i++){ st.disp[i]=l_smooth[i]+((window.__idleAt && ui.mode!=='dots')?window.__idleAt(i):0); if(ui.mode==='dots' && st.disp[i]<0.014) st.disp[i]=0; }
+  for(let i=0;i<BANDS;i++){ st.disp[i]=window.__shp(i, l_smooth[i]+((window.__idleAt && ui.mode!=='dots')?window.__idleAt(i):0)); if(ui.mode==='dots' && st.disp[i]<0.014) st.disp[i]=0; }
 
   // ---- VU 电平（2026-11-25 照抄 foobar foo_vis_vumeter：42ms 窗口 RMS）----
   //   analyserVU.fftSize=2048 → 2048/48000=42.7ms，与 foobar 默认 sample_window=42ms 对齐。
@@ -6242,6 +6242,26 @@ function localTick(dt){
 // Winamp 频谱取波形：给 spec_winamp.js 用（1024 点波形，前 576 点喂 vis_classic FFT）
 function waGetWave(){ return waWaveData; }
 
+</script>
+<script>
+/* ★ 低频整形：最左几根低频柱不再顶到边框（软件端的低频增益/软限幅） */
+window.__lowTilt = function(i){
+  if(i < 1) return 0.72;
+  if(i < 2) return 0.82;
+  if(i < 3) return 0.89;
+  if(i < 4) return 0.94;
+  if(i < 6) return 0.97;
+  return 1;
+};
+window.__softTop = function(v){
+  if(!(v > 0.80)) return v;
+  return 0.80 + (v - 0.80) * 0.40;
+};
+window.__shp = function(i, v){
+  if(!isFinite(v)) v = 0;
+  if(v < 0) v = 0;
+  return window.__softTop(v * window.__lowTilt(i));
+};
 </script>
 <script>
 /* ===== 杨高雄频谱仪 · 外壳胶水（原版渲染 + 版本/更新/全屏纯净）===== */
