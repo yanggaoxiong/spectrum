@@ -6338,9 +6338,14 @@ function waGetWave(){ return waWaveData; }
     /* 2. 版本水印 + 更新状态 */
     var d = document.createElement('div');
     d.id = '__verTag';
-    d.style.cssText = 'position:fixed;right:9px;bottom:5px;font:11px/1.35 monospace;'
-      + 'color:rgba(150,168,180,.5);pointer-events:none;z-index:2147483000;text-align:right;';
+    d.style.cssText = 'position:fixed;right:9px;bottom:5px;font:11px/1.35 monospace;padding:3px 7px;'
+      + 'color:rgba(150,168,180,.5);pointer-events:auto;cursor:pointer;z-index:2147483000;text-align:right;';
     d.textContent = 'v' + VER;
+    // 直接点版本号就能检查更新（原来只能左上角连点3下，没人猜得到）
+    d.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      if(window.AppHost){ try{ AppHost.checkUpdate(); }catch(e){} }
+    }, false);
     document.body.appendChild(d);
 
     window.__updStatus = function(s){
