@@ -2023,7 +2023,7 @@ const PARAM_VER=35;     // 34: A07 factory values from the user's tuned web buil
 const LS_KEY='miao_spec_params_v'+PARAM_VER;
 
 function resetModeParams(m){
-  PV[m]=Object.assign({},DEFAULTS[m]);
+  PV[m]=Object.assign({},DEFAULTS[m]); if(window.__pgHook) window.__pgHook();
 }
 
 function initParams(){
@@ -2065,6 +2065,7 @@ function initParams(){
       if(migrated && typeof saveParamsNow==='function') saveParamsNow();
     }
   }catch(e){ console.warn('param load failed',e); }
+  if(window.__pgHook) window.__pgHook();
 }
 
 // ---------- APK 版参数固化（只在 ?apk=1 生效）----------
@@ -6244,6 +6245,32 @@ function localTick(dt){
 // Winamp 频谱取波形：给 spec_winamp.js 用（1024 点波形，前 576 点喂 vis_classic FFT）
 function waGetWave(){ return waWaveData; }
 
+</script>
+<script>
+/* ★ 全局参数共用：灵敏度/倾斜/平滑/降噪/锐度/峰值下落，所有模式共享同一套 */
+window.__pgHook = function(){
+  try{
+    if(typeof PV !== 'object' || !PV) return;
+    var G = window.__PG || (window.__PG = {});
+    var SH = ['sG','tilt','smooth','sGate','sShape','sFall','sGain','sens','gate'];
+    var act = (typeof ui !== 'undefined' && PV[ui.mode]) ? PV[ui.mode] : null;
+    if(act){ for(var i=0;i<SH.length;i++){ var k0=SH[i]; if(G[k0]==null && act[k0]!=null) G[k0]=act[k0]; } }
+    var ms = Object.keys(PV);
+    for(var j=0;j<ms.length;j++){
+      var t = PV[ms[j]];
+      if(!t || t.__pg) continue;
+      for(var q=0;q<SH.length;q++){ var kk=SH[q]; if(G[kk]==null && t[kk]!=null) G[kk]=t[kk]; }
+      var px = new Proxy(t, {
+        get: function(o,k){ if(typeof k==='string' && SH.indexOf(k)>=0 && G[k]!=null) return G[k]; return o[k]; },
+        set: function(o,k,v){ if(typeof k==='string' && SH.indexOf(k)>=0) G[k]=v; o[k]=v; return true; },
+        has: function(o,k){ return (k in o) || (typeof k==='string' && SH.indexOf(k)>=0 && G[k]!=null); }
+      });
+      try{ Object.defineProperty(px,'__pg',{value:true,enumerable:false}); }catch(e2){}
+      PV[ms[j]] = px;
+    }
+  }catch(e){ try{ console.warn('pgHook', e); }catch(_){} }
+};
+try{ window.__pgHook(); }catch(e){}
 </script>
 <script>
 /* ★ 低频整形：最左几根低频柱不再顶到边框（软件端的低频增益/软限幅） */
