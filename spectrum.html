@@ -6289,17 +6289,16 @@ function waGetWave(){ return waWaveData; }
     }catch(e){}
   };
 
-  /* B03（vutbpro）→ 全屏双针峰值表：仿真实功放面板（拉丝铝面板 + 双黑窗 + 象牙白刻度 + 红指针）*/
+  /* B03（vutbpro）→ 全屏双针峰值表：整块黑玻璃铺满屏幕，上下两路刻度（L/R）共用一张面板 */
   window.__b03geom = function(){
-    var mx = W * 0.022, gap = W * 0.024;
-    var ww = (W - mx * 2 - gap) / 2;
-    var wh = Math.min(H * 0.80, ww * 0.72);
-    var my = (H - wh) / 2;
+    var mx = W * 0.006, my = H * 0.006;
+    var ww = W - mx * 2, wh = H - my * 2;
+    var bh = wh / 2;
     var out = [];
     for(var i = 0; i < 2; i++){
-      var x0 = mx + i * (ww + gap);
-      var cx = x0 + ww / 2, sy = my + wh * 0.56, R = ww * 1.10;
-      out.push({ x: x0, y: my, w: ww, h: wh, cx: cx, sy: sy, R: R, py: sy + R, aMax: 0.33, ch: i });
+      var by = my + i * bh;
+      var cx = mx + ww / 2, sy = by + bh * 0.48, R = ww * 1.50;
+      out.push({ sx: mx, sy0: my, sw: ww, sh: wh, x: mx, y: by, w: ww, h: bh, cx: cx, sy: sy, R: R, py: sy + R, aMax: 0.300, ch: i });
     }
     return out;
   };
@@ -6333,57 +6332,53 @@ function waGetWave(){ return waWaveData; }
     g.textAlign = 'center';
   }
 
-  function b03win(g, m){
-    var bz = Math.min(m.w * 0.020, m.h * 0.045);
-    var ix = m.x + bz, iy = m.y + bz, iw = m.w - bz * 2, ih = m.h - bz * 2;
-    var i, db, a;
+  /* 外框 + 整块黑玻璃（铺满屏幕） */
+  function b03frame(g, m){
+    var bz = Math.max(2, Math.min(m.sw * 0.0035, m.sh * 0.008));
+    var ix = m.sx + bz, iy = m.sy0 + bz, iw = m.sw - bz * 2, ih = m.sh - bz * 2;
 
-    /* 窗体投影 */
-    g.save();
-    g.shadowColor = 'rgba(0,0,0,0.40)';
-    g.shadowBlur = m.h * 0.075;
-    g.shadowOffsetY = m.h * 0.018;
-    b03rr(g, m.x, m.y, m.w, m.h, m.w * 0.010);
-    g.fillStyle = '#8a8a83';
-    g.fill();
-    g.restore();
-
-    /* 银色边框 */
-    var fg = g.createLinearGradient(m.x, m.y, m.x + m.w * 0.35, m.y + m.h);
-    fg.addColorStop(0, '#f2f2ec');
-    fg.addColorStop(0.30, '#cfcfc7');
-    fg.addColorStop(0.66, '#a6a69e');
-    fg.addColorStop(1, '#dededa');
-    b03rr(g, m.x, m.y, m.w, m.h, m.w * 0.010);
+    var fg = g.createLinearGradient(m.sx, m.sy0, m.sx + m.sw * 0.25, m.sy0 + m.sh);
+    fg.addColorStop(0, '#f0f0ea');
+    fg.addColorStop(0.30, '#cdcdc5');
+    fg.addColorStop(0.66, '#a4a49c');
+    fg.addColorStop(1, '#dcdcd6');
+    b03rr(g, m.sx, m.sy0, m.sw, m.sh, m.sw * 0.006);
     g.fillStyle = fg;
     g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.55)';
-    g.lineWidth = Math.max(1, m.h * 0.003);
+    g.strokeStyle = 'rgba(255,255,255,0.50)';
+    g.lineWidth = Math.max(1, m.sh * 0.0025);
     g.stroke();
 
-    /* 黑窗玻璃底 */
-    b03rr(g, ix, iy, iw, ih, m.w * 0.005);
+    b03rr(g, ix, iy, iw, ih, m.sw * 0.004);
     var bg2 = g.createLinearGradient(ix, iy, ix, iy + ih);
-    bg2.addColorStop(0, '#16171b');
+    bg2.addColorStop(0, '#17181c');
     bg2.addColorStop(0.42, '#0a0b0d');
     bg2.addColorStop(1, '#040506');
     g.fillStyle = bg2;
     g.fill();
     g.strokeStyle = 'rgba(0,0,0,0.92)';
-    g.lineWidth = Math.max(1, m.h * 0.005);
+    g.lineWidth = Math.max(1, m.sh * 0.004);
     g.stroke();
 
-    g.save();
-    b03rr(g, ix, iy, iw, ih, m.w * 0.005);
-    g.clip();
+    /* 两路之间的蚀刻分隔线 */
+    var midY = m.sy0 + m.sh / 2;
+    g.fillStyle = 'rgba(255,255,255,0.045)';
+    g.fillRect(m.sx + m.sw * 0.01, midY, m.sw * 0.98, Math.max(1, m.sh * 0.0015));
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(m.sx + m.sw * 0.01, midY + Math.max(1, m.sh * 0.0015), m.sw * 0.98, Math.max(1, m.sh * 0.0025));
+  }
+
+  /* 单路刻度（L / R） */
+  function b03scale(g, m){
+    var i, db, a;
 
     /* 暖色背光 */
-    var wg = g.createRadialGradient(m.cx, m.sy - m.h * 0.14, m.w * 0.04, m.cx, m.sy - m.h * 0.14, m.w * 0.82);
-    wg.addColorStop(0, 'rgba(255,204,138,0.15)');
-    wg.addColorStop(0.52, 'rgba(255,188,118,0.05)');
+    var wg = g.createRadialGradient(m.cx, m.sy - m.h * 0.10, m.w * 0.04, m.cx, m.sy - m.h * 0.10, m.w * 0.72);
+    wg.addColorStop(0, 'rgba(255,204,138,0.13)');
+    wg.addColorStop(0.52, 'rgba(255,188,118,0.045)');
     wg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = wg;
-    g.fillRect(ix, iy, iw, ih);
+    g.fillRect(m.x, m.y, m.w, m.h);
 
     /* 主刻度弧 */
     g.strokeStyle = 'rgba(232,230,218,0.94)';
@@ -6406,17 +6401,17 @@ function waGetWave(){ return waWaveData; }
       a = window.__b03a(db, m.aMax);
       var isMaj = (db % 10 === 0) || db === 0 || db === 3;
       var isMid = (db % 5 === 0);
-      var len = isMaj ? m.h * 0.080 : (isMid ? m.h * 0.050 : m.h * 0.026);
+      var len = isMaj ? m.h * 0.095 : (isMid ? m.h * 0.058 : m.h * 0.030);
       g.strokeStyle = isMaj ? 'rgba(240,238,226,0.95)' : (isMid ? 'rgba(212,210,198,0.62)' : 'rgba(196,194,182,0.42)');
-      g.lineWidth = isMaj ? Math.max(1.6, m.h * 0.0060) : Math.max(1, m.h * 0.0026);
+      g.lineWidth = isMaj ? Math.max(1.6, m.h * 0.0065) : Math.max(1, m.h * 0.0028);
       g.beginPath();
       g.moveTo(m.cx + Math.sin(a) * m.R, m.py - Math.cos(a) * m.R);
       g.lineTo(m.cx + Math.sin(a) * (m.R + len), m.py - Math.cos(a) * (m.R + len));
       g.stroke();
       if(isMaj && db !== 3){
-        var lr = m.R + m.h * 0.152;
+        var lr = m.R + m.h * 0.170;
         g.fillStyle = 'rgba(236,234,222,0.95)';
-        g.font = '600 ' + Math.round(m.h * 0.082) + 'px "Helvetica Neue",Arial,sans-serif';
+        g.font = '600 ' + Math.round(m.h * 0.095) + 'px "Helvetica Neue",Arial,sans-serif';
         g.fillText(db > 0 ? ('+' + db) : String(db), m.cx + Math.sin(a) * lr, m.py - Math.cos(a) * lr);
       }
     }
@@ -6424,72 +6419,29 @@ function waGetWave(){ return waWaveData; }
     /* +3 处红色斜线（仿过载标记） */
     for(i = 0; i < 3; i++){
       a = window.__b03a(3, m.aMax) - 0.008 - i * 0.010;
-      var r0 = m.R + m.h * 0.018, r1 = m.R + m.h * 0.062;
+      var r0 = m.R + m.h * 0.020, r1 = m.R + m.h * 0.070;
       g.strokeStyle = 'rgba(208,46,32,0.80)';
-      g.lineWidth = Math.max(2, m.h * 0.006);
+      g.lineWidth = Math.max(2, m.h * 0.007);
       g.beginPath();
       g.moveTo(m.cx + Math.sin(a) * r0, m.py - Math.cos(a) * r0);
       g.lineTo(m.cx + Math.sin(a - 0.010) * r1, m.py - Math.cos(a - 0.010) * r1);
       g.stroke();
     }
 
-    /* 副刻度：百分比细弧（只留少量数字，避免拥挤） */
-    var pcts = [0.1, 1, 10, 100];
-    var pNames = ['0.1', '1', '10', '100'];
-    var rSub = m.R - m.h * 0.095;
-    g.strokeStyle = 'rgba(186,184,172,0.38)';
-    g.lineWidth = Math.max(1, m.h * 0.0035);
-    g.beginPath();
-    g.arc(m.cx, m.py, rSub, -Math.PI / 2 + window.__b03a(-50, m.aMax), -Math.PI / 2 + window.__b03a(0, m.aMax));
-    g.stroke();
-    for(i = 0; i < pcts.length; i++){
-      var dbv = 20 * Math.log(pcts[i] / 100) / Math.LN10;
-      if(dbv < -49) continue;
-      a = window.__b03a(dbv, m.aMax);
-      g.strokeStyle = 'rgba(186,184,172,0.36)';
-      g.lineWidth = Math.max(1, m.h * 0.0025);
-      g.beginPath();
-      g.moveTo(m.cx + Math.sin(a) * rSub, m.py - Math.cos(a) * rSub);
-      g.lineTo(m.cx + Math.sin(a) * (rSub - m.h * 0.020), m.py - Math.cos(a) * (rSub - m.h * 0.020));
-      g.stroke();
-      g.fillStyle = 'rgba(184,182,170,0.46)';
-      g.font = '400 ' + Math.round(m.h * 0.044) + 'px Arial,sans-serif';
-      g.fillText(pNames[i], m.cx + Math.sin(a) * (rSub - m.h * 0.050), m.py - Math.cos(a) * (rSub - m.h * 0.050));
-    }
-
     /* 文字标签 */
     g.fillStyle = 'rgba(220,218,206,0.74)';
-    g.font = '600 ' + Math.round(m.h * 0.075) + 'px Arial,sans-serif';
-    g.fillText('dB', m.cx, m.sy + m.h * 0.245);
+    g.font = '600 ' + Math.round(m.h * 0.085) + 'px Arial,sans-serif';
+    g.fillText('dB', m.cx, m.sy + m.h * 0.235);
     g.fillStyle = 'rgba(190,188,176,0.48)';
-    g.font = '500 ' + Math.round(m.h * 0.046) + 'px Arial,sans-serif';
-    b03spaced(g, 'PEAK POWER LEVEL', m.cx, m.sy + m.h * 0.310, m.h * 0.020);
+    g.font = '500 ' + Math.round(m.h * 0.052) + 'px Arial,sans-serif';
+    b03spaced(g, 'PEAK POWER LEVEL', m.cx, m.sy + m.h * 0.310, m.h * 0.022);
 
     /* 声道标记 */
     g.textAlign = 'left';
     g.fillStyle = 'rgba(200,198,186,0.26)';
-    g.font = '600 ' + Math.round(m.h * 0.055) + 'px Arial,sans-serif';
-    g.fillText(m.ch === 0 ? 'L' : 'R', ix + m.w * 0.028, iy + m.h * 0.085);
+    g.font = '600 ' + Math.round(m.h * 0.062) + 'px Arial,sans-serif';
+    g.fillText(m.ch === 0 ? 'L' : 'R', m.x + m.w * 0.016, m.y + m.h * 0.095);
     g.textAlign = 'center';
-
-    /* 玻璃反光 */
-    var gl = g.createLinearGradient(ix, iy, ix + iw * 0.92, iy + ih);
-    gl.addColorStop(0, 'rgba(255,255,255,0.075)');
-    gl.addColorStop(0.34, 'rgba(255,255,255,0.018)');
-    gl.addColorStop(0.60, 'rgba(255,255,255,0)');
-    gl.addColorStop(0.80, 'rgba(255,255,255,0.026)');
-    gl.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = gl;
-    g.fillRect(ix, iy, iw, ih);
-
-    /* 窗内暗角 */
-    var iv = g.createRadialGradient(m.cx, m.sy - m.h * 0.10, m.w * 0.26, m.cx, m.sy, m.w * 0.92);
-    iv.addColorStop(0, 'rgba(0,0,0,0)');
-    iv.addColorStop(1, 'rgba(0,0,0,0.50)');
-    g.fillStyle = iv;
-    g.fillRect(ix, iy, iw, ih);
-
-    g.restore();
   }
 
   window.__b03build = function(){
@@ -6520,22 +6472,35 @@ function waGetWave(){ return waWaveData; }
       g.fillRect(0, yy, W, 1);
     }
 
-    /* 面板上下沿的高光与阴影 */
-    g.fillStyle = 'rgba(255,255,255,0.55)';
-    g.fillRect(0, 0, W, Math.max(1, H * 0.005));
-    g.fillStyle = 'rgba(0,0,0,0.20)';
-    g.fillRect(0, H - Math.max(1, H * 0.008), W, Math.max(1, H * 0.008));
+    var G = window.__b03geom();
+    b03frame(g, G[0]);
 
-    /* 面板暗角 */
-    var vg = g.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.24, W / 2, H * 0.50, Math.max(W, H) * 0.80);
-    vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(38,38,34,0.30)');
-    g.fillStyle = vg;
+    var bz = Math.max(2, Math.min(G[0].sw * 0.0035, G[0].sh * 0.008));
+    g.save();
+    b03rr(g, G[0].sx + bz, G[0].sy0 + bz, G[0].sw - bz * 2, G[0].sh - bz * 2, G[0].sw * 0.004);
+    g.clip();
+
+    b03scale(g, G[0]);
+    b03scale(g, G[1]);
+
+    /* 整块玻璃统一的斜向反光 */
+    var gl = g.createLinearGradient(0, 0, W * 0.85, H);
+    gl.addColorStop(0, 'rgba(255,255,255,0.070)');
+    gl.addColorStop(0.34, 'rgba(255,255,255,0.016)');
+    gl.addColorStop(0.60, 'rgba(255,255,255,0)');
+    gl.addColorStop(0.80, 'rgba(255,255,255,0.024)');
+    gl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gl;
     g.fillRect(0, 0, W, H);
 
-    var G = window.__b03geom();
-    b03win(g, G[0]);
-    b03win(g, G[1]);
+    /* 四角暗角 */
+    var iv = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.26, W / 2, H / 2, Math.max(W, H) * 0.72);
+    iv.addColorStop(0, 'rgba(0,0,0,0)');
+    iv.addColorStop(1, 'rgba(0,0,0,0.52)');
+    g.fillStyle = iv;
+    g.fillRect(0, 0, W, H);
+
+    g.restore();
     return c;
   };
 
@@ -6570,20 +6535,20 @@ function waGetWave(){ return waWaveData; }
       ctx.drawImage(S.bg, 0, 0, W, H);
 
       var G = window.__b03geom();
+      var bz = Math.max(2, Math.min(G[0].sw * 0.0035, G[0].sh * 0.008));
       for(i = 0; i < 2; i++){
         var m = G[i];
-        var bz = Math.min(m.w * 0.020, m.h * 0.045);
-        var ix = m.x + bz, iy = m.y + bz, iw = m.w - bz * 2, ih = m.h - bz * 2;
 
         ctx.save();
-        b03rr(ctx, ix, iy, iw, ih, m.w * 0.005);
+        ctx.beginPath();
+        ctx.rect(m.x + bz, m.y, m.w - bz * 2, m.h);
         ctx.clip();
 
         /* 峰值记忆 */
         var ap = window.__b03a(S.pk[i], m.aMax);
-        var pr0 = m.R - m.h * 0.010, pr1 = m.R + m.h * 0.068;
+        var pr0 = m.R - m.h * 0.010, pr1 = m.R + m.h * 0.078;
         ctx.strokeStyle = 'rgba(255,172,70,0.82)';
-        ctx.lineWidth = Math.max(2, m.h * 0.008);
+        ctx.lineWidth = Math.max(2, m.h * 0.009);
         ctx.beginPath();
         ctx.moveTo(m.cx + Math.sin(ap) * pr0, m.py - Math.cos(ap) * pr0);
         ctx.lineTo(m.cx + Math.sin(ap) * pr1, m.py - Math.cos(ap) * pr1);
@@ -6591,11 +6556,11 @@ function waGetWave(){ return waWaveData; }
 
         /* 指针（从屏下轴心伸出，穿过刻度） */
         var a = window.__b03a(S.v[i], m.aMax);
-        var tipR = m.R + m.h * 0.036;
+        var tipR = m.R + m.h * 0.040;
         ctx.strokeStyle = '#e2311f';
         ctx.shadowColor = 'rgba(255,70,44,0.42)';
-        ctx.shadowBlur = m.h * 0.022;
-        ctx.lineWidth = Math.max(2, m.h * 0.0085);
+        ctx.shadowBlur = m.h * 0.026;
+        ctx.lineWidth = Math.max(2, m.h * 0.0095);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(m.cx, m.py);
