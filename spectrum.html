@@ -5724,7 +5724,7 @@ let analyserHi=null, freqDataHi=null;
 let analyserLo=null, freqDataLo=null;   // 低频旁路（1024 点），只给妙桥频谱01 用
 // ★ VU 表专用分析器（2026-11-25 照抄 foobar2000 foo_vis_vumeter）：
 //   VU 用 42ms 窗口算 RMS（fftSize=2048 → 2048/48000=42.7ms），与 foobar 默认 sample_window=42ms 一致
-let analyserVU=null, vuData=null;
+let analyserVU=null, vuData=null, analyserVUL=null, analyserVUR=null, vuDataL=null, vuDataR=null, vuSplit=null, vuStereo=0;
 let analyserWA=null, waWaveData=null;   // Winamp 频谱专用：1024 点波形（取前 576）
 let localReady=false;
 
@@ -5873,6 +5873,25 @@ function buildAnalysers(src){
   analyserVU.smoothingTimeConstant=0;
   src.connect(analyserVU);
   vuData=new Float32Array(analyserVU.fftSize);
+  // ★ 立体声：源拆成左右两路，各挂一个 42ms 分析器；只有单声道设备才两路同源
+  try{
+    vuStereo=0;
+    try{
+      const _tr=(micStream&&micStream.getAudioTracks)?micStream.getAudioTracks()[0]:null;
+      const _sg=(_tr&&_tr.getSettings)?_tr.getSettings():null;
+      vuStereo=(_sg&&_sg.channelCount)?(_sg.channelCount|0):(src.channelCount|0);
+    }catch(e0){ vuStereo=src.channelCount|0; }
+    if(vuStereo>=2){
+      vuSplit=audioCtx.createChannelSplitter(2);
+      src.connect(vuSplit);
+      analyserVUL=audioCtx.createAnalyser(); analyserVUL.fftSize=2048; analyserVUL.smoothingTimeConstant=0;
+      analyserVUR=audioCtx.createAnalyser(); analyserVUR.fftSize=2048; analyserVUR.smoothingTimeConstant=0;
+      vuSplit.connect(analyserVUL,0);
+      vuSplit.connect(analyserVUR,1);
+      vuDataL=new Float32Array(analyserVUL.fftSize);
+      vuDataR=new Float32Array(analyserVUR.fftSize);
+    }
+  }catch(e){ vuStereo=0; analyserVUL=null; analyserVUR=null; }
   analyserHi=audioCtx.createAnalyser();
   analyserHi.fftSize=4096;
   analyserHi.smoothingTimeConstant=0;
@@ -5921,7 +5940,7 @@ function startLocal(){
   //   输入流到 context 之间**零重采样**，时钟同源，播多久都不会累积。
   return navigator.mediaDevices.getUserMedia({audio:{
     echoCancellation:false, noiseSuppression:false, autoGainControl:false,
-    channelCount:1
+    channelCount:2
   }, video:false}).then(function(stream){
     micStream=stream;
     // 取设备真实采样率（拿不到就退回 48k）
@@ -6151,7 +6170,22 @@ function localTick(dt){
   // ---- VU 电平（2026-11-25 照抄 foobar foo_vis_vumeter：42ms 窗口 RMS）----
   //   analyserVU.fftSize=2048 → 2048/48000=42.7ms，与 foobar 默认 sample_window=42ms 对齐。
   //   麦克风是单声道（channelCount=1），所以左右两针同源；这一步是"电平"，不是节拍检测。
-  analyserVU.getFloatTimeDomainData(vuData);
+  let dbL=-80, dbR=-80;
+  if(analyserVUL && analyserVUR){
+    analyserVUL.getFloatTimeDomainData(vuDataL);
+    analyserVUR.getFloatTimeDomainData(vuDataR);
+    let sl=0, sr=0; const nn=vuDataL.length;
+    for(let i=0;i<nn;i++){ sl+=vuDataL[i]*vuDataL[i]; sr+=vuDataR[i]*vuDataR[i]; }
+    dbL=20*Math.log10(Math.max(Math.sqrt(sl/Math.max(1,nn)),1e-9));
+    dbR=20*Math.log10(Math.max(Math.sqrt(sr/Math.max(1,nn)),1e-9));
+  }else{
+    analyserVU.getFloatTimeDomainData(vuData);
+    let vs=0; for(let i=0;i<vuData.length;i++) vs+=vuData[i]*vuData[i];
+    const rms=Math.sqrt(vs/Math.max(1,vuData.length));
+    const dbFS=20*Math.log10(Math.max(rms,1e-9));
+    dbL=dbFS; dbR=dbFS;
+  }
+  st.rmsL=(dbL> -55)?dbL:-80; st.rmsR=(dbR> -55)?dbR:-80;
   let vs=0; for(let i=0;i<vuData.length;i++) vs+=vuData[i]*vuData[i];
   const rms=Math.sqrt(vs/Math.max(1,vuData.length));
   const dbFS=20*Math.log10(Math.max(rms,1e-9));
