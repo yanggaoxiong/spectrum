@@ -919,7 +919,7 @@ function toggleClock(){
 }
 // 时钟覆盖层：画在右上角最上面一条，不占用按钮/芯片的位置
 function drawClockOverlay(){
-  if(!ui.clock || ui.mode==='vupcm' || typeof mqClock==='undefined' || !mqClock) return;
+  if(!ui.clock || ui.mode==='vupcm' || ui.mode==='vutbpro' || typeof mqClock==='undefined' || !mqClock) return;
   const h0 = W<700 ? 22 : 30;                // 原来的基准高度
   const h = Math.round(h0*1.5);              // ★ 2026-12-06：用户要求整体放大 1.5 倍
   const w = mqClock.widthFor(h);
@@ -4500,6 +4500,7 @@ function render(dt){
   // VU 表走另一套链路：不用 128 段频谱，直接用左右声道电平驱动指针
   if(ui.mode==='vupcm'){ window.drawFullClockRainbow(); if(ui.chrome) drawHud(); return; }
   if(ui.mode==='vuaccu'){ window.drawB02Sunburst(dt); if(ui.chrome) drawHud(); return; }
+  if(ui.mode==='vutbpro'){ window.drawB03Meter(dt); if(ui.chrome) drawHud(); return; }
   if(typeof VU_MODES!=='undefined' && VU_MODES.indexOf(ui.mode)>=0){
     if(typeof vuRender==='function') vuRender(dt);
     drawHud();
@@ -6231,21 +6232,25 @@ function waGetWave(){ return waWaveData; }
       }
       var cx = W / 2, cy = H / 2, mn = Math.min(W, H);
       var R0 = mn * 0.10, maxLen = mn * 0.62, NB = 120;
+      /* 一个值映射到底（左右/上下完全镜像），保证整个图形是以中心为基准的对称星芒 */
+      function bandAt(a){
+        var f = Math.abs(Math.sin(a));                 /* 0=水平 1=垂直，四向对称 */
+        return at(Math.min(0.97, f * f * 0.85 + 0.04));
+      }
 
-      /* 星点 */
+      /* 星点：按正圆均匀撒（原来纵向乘 0.8 会压成椭圆，看着像歪的） */
       for(var s = 0; s < 110; s++){
         var a1 = Math.random() * Math.PI * 2;
-        var rr = R0 * 1.45 + Math.random() * maxLen * 1.25;
+        var rr = R0 * 1.45 + Math.sqrt(Math.random()) * maxLen * 1.15;
         ctx.fillStyle = 'rgba(205,228,255,' + (0.12 + Math.random() * 0.32).toFixed(2) + ')';
-        ctx.fillRect(cx + Math.cos(a1) * rr, cy + Math.sin(a1) * rr * 0.8, 1.6, 1.6);
+        ctx.fillRect(cx + Math.cos(a1) * rr - 0.8, cy + Math.sin(a1) * rr - 0.8, 1.6, 1.6);
       }
 
       /* 放射柱：水平方向=低频，四向镜像 */
       ctx.lineCap = 'butt';
       for(var q = 0; q < NB; q++){
         var ang = q / NB * Math.PI * 2;
-        var fs = Math.abs(Math.sin(ang));
-        var val = at(Math.min(0.97, fs * fs * 0.85 + 0.04));
+        var val = bandAt(ang);
         var len = R0 * 0.85 + val * maxLen;
         if(len < R0 * 1.02) continue;
         var wid = Math.max(2, (2 * Math.PI * (R0 + len * 0.5) / NB) * 0.66);
@@ -6265,19 +6270,100 @@ function waGetWave(){ return waWaveData; }
         ctx.setLineDash([]);
       }
 
-      /* 中心波形环 */
-      ctx.lineWidth = Math.max(1.6, mn * 0.007);
-      var seg = 72;
+      /* 中心：一个正圆底座 + 同一套对称数据的波形环，圆心永远是 W/2,H/2 */
+      var rIn = R0 * 0.52;
+      ctx.lineWidth = Math.max(1.6, mn * 0.006);
+      ctx.strokeStyle = '#ff3a12';
+      ctx.beginPath(); ctx.arc(cx, cy, rIn, 0, Math.PI * 2); ctx.stroke();
+
+      var seg = 120;
       for(var j = 0; j < seg; j++){
-        var a0 = j / seg * Math.PI * 2, a2 = (j + 1) / seg * Math.PI * 2;
-        var r1 = R0 * (0.70 + at(j / seg) * 0.52);
-        var r2 = R0 * (0.70 + at(((j + 1) % seg) / seg) * 0.52);
+        var a0 = j / seg * Math.PI * 2;
+        var r1 = rIn + R0 * 0.10 + bandAt(a0) * R0 * 0.42;
         ctx.strokeStyle = (j % 2 === 0) ? '#3fe069' : '#ff3a12';
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1);
-        ctx.lineTo(cx + Math.cos(a2) * r2, cy + Math.sin(a2) * r2);
+        ctx.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn);
+        ctx.lineTo(cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1);
         ctx.stroke();
       }
+    }catch(e){}
+  };
+
+  /* B03（vutbpro）→ 全屏电平表：一条横贯全屏的分段 LED 电平 + 峰值线 + 大数字 */
+  window.drawB03Meter = function(dt){
+    try{
+      var S = window.__b03 || (window.__b03 = { v: -54, pk: -54, pkT: 0 });
+      var mn = Math.min(W, H);
+      var db = (typeof st !== 'undefined' && st && isFinite(st.rmsL)) ? st.rmsL : -54;
+      var d = (dt > 0 && dt < 0.2) ? dt : 0.016;
+      var up = Math.min(1, d * 26), dn = Math.min(1, d * 3.0);
+      S.v = db > S.v ? S.v + (db - S.v) * up : S.v + (db - S.v) * dn;
+
+      var now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if(S.v >= S.pk){ S.pk = S.v; S.pkT = now; }
+      else if(now - S.pkT > 900){ S.pk += (S.v - S.pk) * Math.min(1, d * 1.8); }
+
+      var DBMIN = -54, DBMAX = 0;
+      function frac(v){ var t = (v - DBMIN) / (DBMAX - DBMIN); return t < 0 ? 0 : (t > 1 ? 1 : t); }
+
+      var cx = W / 2, cy = H / 2;
+      var e = frac(S.v);
+
+      /* 背景辉光：随电平呼吸 */
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.62);
+      g.addColorStop(0, 'rgba(60,230,120,' + (0.05 + 0.22 * e).toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(40,180,110,' + (0.02 + 0.07 * e).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      /* 主电平条 */
+      var barW = W * 0.86, barH = Math.max(26, H * 0.24);
+      var x0 = (W - barW) / 2, y0 = cy - barH / 2;
+      var N = 56, gap = Math.max(2, barW * 0.004), segW = (barW - gap * (N - 1)) / N;
+      var lit = frac(S.v) * N;
+      ctx.globalAlpha = 1;
+      for(var i = 0; i < N; i++){
+        var f = i / (N - 1);
+        var col = f < 0.62 ? '#2fe06b' : (f < 0.86 ? '#ffd21e' : '#ff3b1f');
+        ctx.globalAlpha = (i + 0.5 < lit) ? 1 : 0.10;
+        ctx.fillStyle = col;
+        ctx.fillRect(x0 + i * (segW + gap), y0, segW, barH);
+      }
+      ctx.globalAlpha = 1;
+
+      /* 峰值保持线 */
+      var pk = frac(S.pk);
+      if(pk > 0.001){
+        var px = x0 + pk * barW;
+        ctx.fillStyle = 'rgba(255,255,255,.92)';
+        ctx.fillRect(px - 1.5, y0 - barH * 0.16, 3, barH * 1.32);
+      }
+
+      /* 刻度 */
+      ctx.font = '600 ' + Math.round(mn * 0.030) + 'px system-ui,-apple-system,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = 'rgba(185,210,225,.55)';
+      for(var k = 0; k <= 6; k++){
+        var sx = x0 + barW * k / 6;
+        ctx.fillRect(sx - 1, y0 + barH + 7, 2, 7);
+        ctx.fillText(String(Math.round(DBMIN + (DBMAX - DBMIN) * k / 6)), sx, y0 + barH + 18);
+      }
+
+      /* 大数字 + 峰值读数 */
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 ' + Math.round(mn * 0.155) + 'px system-ui,-apple-system,sans-serif';
+      ctx.fillStyle = db > -3 ? '#ff6a4d' : '#e9f7ee';
+      ctx.fillText(S.v.toFixed(1), cx, cy - barH * 0.95);
+
+      ctx.font = '600 ' + Math.round(mn * 0.042) + 'px system-ui,-apple-system,sans-serif';
+      ctx.fillStyle = 'rgba(185,210,225,.62)';
+      ctx.fillText('dB     PEAK ' + S.pk.toFixed(1), cx, cy + barH * 1.05);
+
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'alphabetic';
     }catch(e){}
   };
 
