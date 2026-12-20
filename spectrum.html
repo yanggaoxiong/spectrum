@@ -4316,6 +4316,7 @@ function prepData(dt){
     if(kGate) v=(v-gt)*kGate;
     if(sh>0) v=0.5+(v-0.5)*contrast;
     v=v<0?0:(v>1?1:v);
+    if(i<6 && ui.mode!=='dots'){ var _c=(i<1?0.62:i<2?0.70:i<3?0.77:i<4?0.84:i<5?0.89:0.94); var _k=_c*0.62; if(v>_k) v=_k+(v-_k)*((_c-_k)/(1-_k)); if(v>_c) v=_c; }
     if(a<1) _smD[i]+=(v-_smD[i])*a; else _smD[i]=v;
     RD[i]=_smD[i];
   }
