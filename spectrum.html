@@ -6197,19 +6197,19 @@ function localTick(dt){
   if(vuFloorL<-88) vuFloorL=-88; if(vuFloorL>-45) vuFloorL=-45;
   if(vuFloorR<-88) vuFloorR=-88; if(vuFloorR>-45) vuFloorR=-45;
   const gateL=Math.max(-55,vuFloorL+8), gateR=Math.max(-55,vuFloorR+8);
-  // ★ 左右慢速对齐：只修"长期偏响"的通道（时间常数约 20s、限幅 -10~+4dB），不跟音乐声像跑
+  // ★ 左路慢速回落：只把长期偏响的左通道压下来（约 4s 收敛、最多 -26dB），右路不动
   if(dbL>gateL+6 && dbR>gateR+6){
-    const e=(dbL+vuTrimL)-(dbR+vuTrimR);
-    const kk=1-Math.exp(-dt/20);
-    vuTrimL-=e*0.5*kk; vuTrimR+=e*0.5*kk;
-    if(vuTrimL<-10) vuTrimL=-10; if(vuTrimL>4) vuTrimL=4;
-    if(vuTrimR<-10) vuTrimR=-10; if(vuTrimR>4) vuTrimR=4;
+    const e=(dbL+vuTrimL)-dbR;
+    const kk=1-Math.exp(-dt/4);
+    vuTrimL-=e*kk;
+    if(vuTrimL<-26) vuTrimL=-26; if(vuTrimL>0) vuTrimL=0;
   }
   let vL=(dbL>gateL)?(dbL+vuTrimL):-80;
-  let vR=(dbR>gateR)?(dbR+vuTrimR):-80;
-  // ★ 左路软限幅：不允许长期高出右路 9dB 以上，避免某一路上头窜满刻度
-  if(vL>vR+9) vL=vR+9;
+  let vR=(dbR>gateR)?dbR:-80;
+  // ★ 左路软限幅：右路有信号时，左路不许高出它 4dB 以上
+  if(vR>-55 && vL>vR+4) vL=vR+4;
   st.rmsL=vL; st.rmsR=vR;
+  analyserVU.getFloatTimeDomainData(vuData);
   let vs=0; for(let i=0;i<vuData.length;i++) vs+=vuData[i]*vuData[i];
   const rms=Math.sqrt(vs/Math.max(1,vuData.length));
   const dbFS=20*Math.log10(Math.max(rms,1e-9));
