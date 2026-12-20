@@ -6289,16 +6289,13 @@ function waGetWave(){ return waWaveData; }
     }catch(e){}
   };
 
-  /* B03（vutbpro）→ 全屏双针峰值表：整块黑玻璃铺满屏幕，上下两路刻度（L/R）共用一张面板 */
+  /* B03（vutbpro）→ 全屏双针峰值表：无外框，整块黑玻璃铺满，左右两路刻度（L 左 / R 右） */
   window.__b03geom = function(){
-    var mx = W * 0.006, my = H * 0.006;
-    var ww = W - mx * 2, wh = H - my * 2;
-    var bh = wh / 2;
     var out = [];
     for(var i = 0; i < 2; i++){
-      var by = my + i * bh;
-      var cx = mx + ww / 2, sy = by + bh * 0.48, R = ww * 1.50;
-      out.push({ sx: mx, sy0: my, sw: ww, sh: wh, x: mx, y: by, w: ww, h: bh, cx: cx, sy: sy, R: R, py: sy + R, aMax: 0.300, ch: i });
+      var x0 = i * (W / 2);
+      var cx = x0 + W / 4, sy = H * 0.50, R = (W / 2) * 1.35;
+      out.push({ x: x0, y: 0, w: W / 2, h: H, cx: cx, sy: sy, R: R, py: sy + R, aMax: 0.296, ch: i });
     }
     return out;
   };
@@ -6311,17 +6308,6 @@ function waGetWave(){ return waWaveData; }
     return -aMax + 2 * aMax * t;
   };
 
-  function b03rr(g, x, y, w, h, r){
-    r = Math.min(r, w / 2, h / 2);
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  }
-
   function b03spaced(g, txt, cxx, cyy, gapx){
     var ws = [], total = 0, i;
     g.textAlign = 'left';
@@ -6332,64 +6318,28 @@ function waGetWave(){ return waWaveData; }
     g.textAlign = 'center';
   }
 
-  /* 外框 + 整块黑玻璃（铺满屏幕） */
-  function b03frame(g, m){
-    var bz = Math.max(2, Math.min(m.sw * 0.0035, m.sh * 0.008));
-    var ix = m.sx + bz, iy = m.sy0 + bz, iw = m.sw - bz * 2, ih = m.sh - bz * 2;
-
-    var fg = g.createLinearGradient(m.sx, m.sy0, m.sx + m.sw * 0.25, m.sy0 + m.sh);
-    fg.addColorStop(0, '#f0f0ea');
-    fg.addColorStop(0.30, '#cdcdc5');
-    fg.addColorStop(0.66, '#a4a49c');
-    fg.addColorStop(1, '#dcdcd6');
-    b03rr(g, m.sx, m.sy0, m.sw, m.sh, m.sw * 0.006);
-    g.fillStyle = fg;
-    g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.50)';
-    g.lineWidth = Math.max(1, m.sh * 0.0025);
-    g.stroke();
-
-    b03rr(g, ix, iy, iw, ih, m.sw * 0.004);
-    var bg2 = g.createLinearGradient(ix, iy, ix, iy + ih);
-    bg2.addColorStop(0, '#17181c');
-    bg2.addColorStop(0.42, '#0a0b0d');
-    bg2.addColorStop(1, '#040506');
-    g.fillStyle = bg2;
-    g.fill();
-    g.strokeStyle = 'rgba(0,0,0,0.92)';
-    g.lineWidth = Math.max(1, m.sh * 0.004);
-    g.stroke();
-
-    /* 两路之间的蚀刻分隔线 */
-    var midY = m.sy0 + m.sh / 2;
-    g.fillStyle = 'rgba(255,255,255,0.045)';
-    g.fillRect(m.sx + m.sw * 0.01, midY, m.sw * 0.98, Math.max(1, m.sh * 0.0015));
-    g.fillStyle = 'rgba(0,0,0,0.55)';
-    g.fillRect(m.sx + m.sw * 0.01, midY + Math.max(1, m.sh * 0.0015), m.sw * 0.98, Math.max(1, m.sh * 0.0025));
-  }
-
   /* 单路刻度（L / R） */
   function b03scale(g, m){
     var i, db, a;
 
     /* 暖色背光 */
-    var wg = g.createRadialGradient(m.cx, m.sy - m.h * 0.10, m.w * 0.04, m.cx, m.sy - m.h * 0.10, m.w * 0.72);
-    wg.addColorStop(0, 'rgba(255,204,138,0.13)');
-    wg.addColorStop(0.52, 'rgba(255,188,118,0.045)');
+    var wg = g.createRadialGradient(m.cx, m.sy - m.h * 0.06, m.w * 0.05, m.cx, m.sy - m.h * 0.06, m.w * 0.95);
+    wg.addColorStop(0, 'rgba(255,204,138,0.12)');
+    wg.addColorStop(0.50, 'rgba(255,188,118,0.04)');
     wg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = wg;
     g.fillRect(m.x, m.y, m.w, m.h);
 
     /* 主刻度弧 */
     g.strokeStyle = 'rgba(232,230,218,0.94)';
-    g.lineWidth = Math.max(1.4, m.h * 0.0075);
+    g.lineWidth = Math.max(1.4, m.h * 0.0055);
     g.beginPath();
     g.arc(m.cx, m.py, m.R, -Math.PI / 2 - m.aMax, -Math.PI / 2 + m.aMax);
     g.stroke();
 
     /* 过载红弧（0 … +3dB） */
     g.strokeStyle = 'rgba(198,40,28,0.92)';
-    g.lineWidth = Math.max(2, m.h * 0.011);
+    g.lineWidth = Math.max(2, m.h * 0.0085);
     g.beginPath();
     g.arc(m.cx, m.py, m.R, -Math.PI / 2 + window.__b03a(0, m.aMax), -Math.PI / 2 + window.__b03a(3, m.aMax));
     g.stroke();
@@ -6401,17 +6351,17 @@ function waGetWave(){ return waWaveData; }
       a = window.__b03a(db, m.aMax);
       var isMaj = (db % 10 === 0) || db === 0 || db === 3;
       var isMid = (db % 5 === 0);
-      var len = isMaj ? m.h * 0.095 : (isMid ? m.h * 0.058 : m.h * 0.030);
+      var len = isMaj ? m.h * 0.070 : (isMid ? m.h * 0.043 : m.h * 0.023);
       g.strokeStyle = isMaj ? 'rgba(240,238,226,0.95)' : (isMid ? 'rgba(212,210,198,0.62)' : 'rgba(196,194,182,0.42)');
-      g.lineWidth = isMaj ? Math.max(1.6, m.h * 0.0065) : Math.max(1, m.h * 0.0028);
+      g.lineWidth = isMaj ? Math.max(1.6, m.h * 0.0050) : Math.max(1, m.h * 0.0022);
       g.beginPath();
       g.moveTo(m.cx + Math.sin(a) * m.R, m.py - Math.cos(a) * m.R);
       g.lineTo(m.cx + Math.sin(a) * (m.R + len), m.py - Math.cos(a) * (m.R + len));
       g.stroke();
       if(isMaj && db !== 3){
-        var lr = m.R + m.h * 0.170;
+        var lr = m.R + m.h * 0.130;
         g.fillStyle = 'rgba(236,234,222,0.95)';
-        g.font = '600 ' + Math.round(m.h * 0.095) + 'px "Helvetica Neue",Arial,sans-serif';
+        g.font = '600 ' + Math.round(m.h * 0.070) + 'px "Helvetica Neue",Arial,sans-serif';
         g.fillText(db > 0 ? ('+' + db) : String(db), m.cx + Math.sin(a) * lr, m.py - Math.cos(a) * lr);
       }
     }
@@ -6419,9 +6369,9 @@ function waGetWave(){ return waWaveData; }
     /* +3 处红色斜线（仿过载标记） */
     for(i = 0; i < 3; i++){
       a = window.__b03a(3, m.aMax) - 0.008 - i * 0.010;
-      var r0 = m.R + m.h * 0.020, r1 = m.R + m.h * 0.070;
+      var r0 = m.R + m.h * 0.015, r1 = m.R + m.h * 0.052;
       g.strokeStyle = 'rgba(208,46,32,0.80)';
-      g.lineWidth = Math.max(2, m.h * 0.007);
+      g.lineWidth = Math.max(2, m.h * 0.005);
       g.beginPath();
       g.moveTo(m.cx + Math.sin(a) * r0, m.py - Math.cos(a) * r0);
       g.lineTo(m.cx + Math.sin(a - 0.010) * r1, m.py - Math.cos(a - 0.010) * r1);
@@ -6430,17 +6380,17 @@ function waGetWave(){ return waWaveData; }
 
     /* 文字标签 */
     g.fillStyle = 'rgba(220,218,206,0.74)';
-    g.font = '600 ' + Math.round(m.h * 0.085) + 'px Arial,sans-serif';
-    g.fillText('dB', m.cx, m.sy + m.h * 0.235);
-    g.fillStyle = 'rgba(190,188,176,0.48)';
-    g.font = '500 ' + Math.round(m.h * 0.052) + 'px Arial,sans-serif';
-    b03spaced(g, 'PEAK POWER LEVEL', m.cx, m.sy + m.h * 0.310, m.h * 0.022);
+    g.font = '600 ' + Math.round(m.h * 0.062) + 'px Arial,sans-serif';
+    g.fillText('dB', m.cx, m.sy + m.h * 0.205);
+    g.fillStyle = 'rgba(190,188,176,0.46)';
+    g.font = '500 ' + Math.round(m.h * 0.038) + 'px Arial,sans-serif';
+    b03spaced(g, 'PEAK POWER LEVEL', m.cx, m.sy + m.h * 0.265, m.h * 0.016);
 
     /* 声道标记 */
     g.textAlign = 'left';
-    g.fillStyle = 'rgba(200,198,186,0.26)';
-    g.font = '600 ' + Math.round(m.h * 0.062) + 'px Arial,sans-serif';
-    g.fillText(m.ch === 0 ? 'L' : 'R', m.x + m.w * 0.016, m.y + m.h * 0.095);
+    g.fillStyle = 'rgba(200,198,186,0.24)';
+    g.font = '600 ' + Math.round(m.h * 0.046) + 'px Arial,sans-serif';
+    g.fillText(m.ch === 0 ? 'L' : 'R', m.x + m.w * 0.045, m.y + m.h * 0.085);
     g.textAlign = 'center';
   }
 
@@ -6451,56 +6401,42 @@ function waGetWave(){ return waWaveData; }
     var g = c.getContext('2d');
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-    /* 拉丝铝面板 */
-    var mg = g.createLinearGradient(0, 0, 0, H);
-    mg.addColorStop(0, '#d9d9d3');
-    mg.addColorStop(0.18, '#c6c6c0');
-    mg.addColorStop(0.55, '#d2d2cb');
-    mg.addColorStop(0.86, '#babab3');
-    mg.addColorStop(1, '#a9a9a2');
-    g.fillStyle = mg;
+    /* 整块黑玻璃（无外框，铺满屏幕） */
+    var bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#17181c');
+    bg.addColorStop(0.45, '#0a0b0d');
+    bg.addColorStop(1, '#040506');
+    g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
-    /* 拉丝纹理 */
-    var n = Math.round(H / 2.2), i;
-    for(i = 0; i < n; i++){
-      var yy = i * 2.2 + (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1 * 2.0;
-      var al = 0.018 + 0.045 * Math.abs(Math.sin(i * 3.7));
-      g.fillStyle = (i % 3 === 0)
-        ? 'rgba(255,255,255,' + al.toFixed(3) + ')'
-        : 'rgba(88,88,84,' + (al * 0.78).toFixed(3) + ')';
-      g.fillRect(0, yy, W, 1);
-    }
+    /* 两路之间一条极淡的蚀刻竖线 */
+    var mx = W / 2;
+    g.fillStyle = 'rgba(255,255,255,0.035)';
+    g.fillRect(mx, H * 0.02, Math.max(1, W * 0.0009), H * 0.96);
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillRect(mx + Math.max(1, W * 0.0009), H * 0.02, Math.max(1, W * 0.0016), H * 0.96);
 
     var G = window.__b03geom();
-    b03frame(g, G[0]);
-
-    var bz = Math.max(2, Math.min(G[0].sw * 0.0035, G[0].sh * 0.008));
-    g.save();
-    b03rr(g, G[0].sx + bz, G[0].sy0 + bz, G[0].sw - bz * 2, G[0].sh - bz * 2, G[0].sw * 0.004);
-    g.clip();
-
     b03scale(g, G[0]);
     b03scale(g, G[1]);
 
     /* 整块玻璃统一的斜向反光 */
     var gl = g.createLinearGradient(0, 0, W * 0.85, H);
-    gl.addColorStop(0, 'rgba(255,255,255,0.070)');
-    gl.addColorStop(0.34, 'rgba(255,255,255,0.016)');
+    gl.addColorStop(0, 'rgba(255,255,255,0.060)');
+    gl.addColorStop(0.34, 'rgba(255,255,255,0.014)');
     gl.addColorStop(0.60, 'rgba(255,255,255,0)');
-    gl.addColorStop(0.80, 'rgba(255,255,255,0.024)');
+    gl.addColorStop(0.80, 'rgba(255,255,255,0.020)');
     gl.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gl;
     g.fillRect(0, 0, W, H);
 
     /* 四角暗角 */
-    var iv = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.26, W / 2, H / 2, Math.max(W, H) * 0.72);
+    var iv = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.74);
     iv.addColorStop(0, 'rgba(0,0,0,0)');
-    iv.addColorStop(1, 'rgba(0,0,0,0.52)');
+    iv.addColorStop(1, 'rgba(0,0,0,0.55)');
     g.fillStyle = iv;
     g.fillRect(0, 0, W, H);
 
-    g.restore();
     return c;
   };
 
@@ -6535,20 +6471,19 @@ function waGetWave(){ return waWaveData; }
       ctx.drawImage(S.bg, 0, 0, W, H);
 
       var G = window.__b03geom();
-      var bz = Math.max(2, Math.min(G[0].sw * 0.0035, G[0].sh * 0.008));
       for(i = 0; i < 2; i++){
         var m = G[i];
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(m.x + bz, m.y, m.w - bz * 2, m.h);
+        ctx.rect(m.x, m.y, m.w, m.h);
         ctx.clip();
 
         /* 峰值记忆 */
         var ap = window.__b03a(S.pk[i], m.aMax);
-        var pr0 = m.R - m.h * 0.010, pr1 = m.R + m.h * 0.078;
+        var pr0 = m.R - m.h * 0.008, pr1 = m.R + m.h * 0.058;
         ctx.strokeStyle = 'rgba(255,172,70,0.82)';
-        ctx.lineWidth = Math.max(2, m.h * 0.009);
+        ctx.lineWidth = Math.max(2, m.h * 0.0065);
         ctx.beginPath();
         ctx.moveTo(m.cx + Math.sin(ap) * pr0, m.py - Math.cos(ap) * pr0);
         ctx.lineTo(m.cx + Math.sin(ap) * pr1, m.py - Math.cos(ap) * pr1);
@@ -6556,11 +6491,11 @@ function waGetWave(){ return waWaveData; }
 
         /* 指针（从屏下轴心伸出，穿过刻度） */
         var a = window.__b03a(S.v[i], m.aMax);
-        var tipR = m.R + m.h * 0.040;
+        var tipR = m.R + m.h * 0.028;
         ctx.strokeStyle = '#e2311f';
         ctx.shadowColor = 'rgba(255,70,44,0.42)';
-        ctx.shadowBlur = m.h * 0.026;
-        ctx.lineWidth = Math.max(2, m.h * 0.0095);
+        ctx.shadowBlur = m.h * 0.020;
+        ctx.lineWidth = Math.max(2, m.h * 0.0070);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(m.cx, m.py);
